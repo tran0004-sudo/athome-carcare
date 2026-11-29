@@ -1,8 +1,8 @@
-const CACHE = 'athome-carcare-v258';
+const CACHE = 'athome-carcare-v259';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest?v=20261001-icon7', './data/content.json',
-  './core.css?v=20261022-stairs2', './features.css?v=20261109-i7b',
-  './prices.js?v=20261112-leather', './app.js?v=20261112-leather', './supabase-integration.js?v=20261109-interior', './features.js?v=20261024-biz',
+  './core.css?v=20261022-stairs2', './features.css?v=20261129-blogtabs',
+  './prices.js?v=20261112-leather', './app.js?v=20261129-blogtabs', './supabase-integration.js?v=20261109-interior', './features.js?v=20261024-biz',
   './icons/icon-192.png?v=20261001-icon7', './icons/icon-512.png?v=20261001-icon7', './icons/icon-maskable-512.png?v=20261001-icon7',
   './privacy.html', './price.html'
 ];

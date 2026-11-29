@@ -25,7 +25,7 @@
   <link rel="icon" href="icons/icon-192.png?v=20261001-icon7" />
   <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261001-icon7" />
   <link rel="stylesheet" href="core.css?v=20261022-stairs2" />
-  <link rel="stylesheet" href="features.css?v=20261109-i7b" />
+  <link rel="stylesheet" href="features.css?v=20261129-blogtabs" />
   <title>대구·경산 출장세차·월세차 | 집앞세차 앳홈카케어</title>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"AutoWash","name":"집앞세차 앳홈카케어","alternateName":["앳홈카케어","At Home Car Care"],
@@ -840,9 +840,14 @@
       </section>
 
       <section id="worklog" class="page">
-        <div class="page-title"><span>WORK LOG</span><h2>출장세차 작업 일지</h2><p>실제로 다녀온 현장의 작업 과정과 전후 사진입니다. 누르면 블로그에서 자세히 볼 수 있습니다.</p></div>
-        <div id="worklogPosts" class="blog-posts"><div class="blog-empty">작업 일지를 불러오는 중…</div></div>
-        <a class="secondary-btn button-link worklog-more" href="https://blog.naver.com/athomecarcare" target="_blank" rel="noopener">네이버 블로그에서 전체 보기 →</a>
+        <div class="page-title"><span>BLOG</span><h2>블로그 이야기</h2><p>현장 작업 기록과 차 관리 정보를 나눠 모았습니다. 누르면 블로그에서 자세히 볼 수 있습니다.</p></div>
+        <div class="blog-tabs" role="tablist">
+          <button type="button" class="blog-tab active" role="tab" aria-selected="true" data-blog-tab="work">출장세차 작업일지</button>
+          <button type="button" class="blog-tab" role="tab" aria-selected="false" data-blog-tab="tips">차관리 상식</button>
+        </div>
+        <div id="worklogPosts" class="blog-posts" data-blog-panel="work"><div class="blog-empty">작업 일지를 불러오는 중…</div></div>
+        <div id="tipsPosts" class="blog-posts hidden" data-blog-panel="tips"><div class="blog-empty">차관리 상식을 불러오는 중…</div></div>
+        <a class="secondary-btn button-link worklog-more" id="blogTabMore" href="https://blog.naver.com/athomecarcare" target="_blank" rel="noopener">네이버 블로그에서 전체 보기 →</a>
       </section>
       <section id="reviews" class="page">
         <div class="page-title"><span>REVIEWS</span><h2>고객 사용후기</h2><p>실제로 이용하신 고객님들이 남겨 주신 후기예요.</p></div>
@@ -1046,7 +1051,7 @@
   </div>
   <div id="toast" class="toast"></div>
   <script src="prices.js?v=20261112-leather"></script>
-  <script src="app.js?v=20261112-leather"></script>
+  <script src="app.js?v=20261129-blogtabs"></script>
   <script src="supabase-integration.js?v=20261109-interior"></script>
   <script src="features.js?v=20261024-biz" defer></script>
 </body>

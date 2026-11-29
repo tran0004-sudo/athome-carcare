@@ -1057,7 +1057,8 @@ init();
 async function renderBlogPosts() {
   const homeBox = document.querySelector('#blogPosts');
   const pageBox = document.querySelector('#worklogPosts');
-  if (!homeBox && !pageBox) return;
+  const tipsBox = document.querySelector('#tipsPosts');
+  if (!homeBox && !pageBox && !tipsBox) return;
   const esc2 = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const card = (p) => `
       <a class="blog-post${p.thumb ? '' : ' no-thumb'}" href="${esc2(p.link)}" target="_blank" rel="noopener">
@@ -1069,6 +1070,21 @@ async function renderBlogPosts() {
         </div>
       </a>`;
   const empty = '<div class="blog-empty">아직 올라온 작업 일지가 없습니다.</div>';
+  const emptyTips = '<div class="blog-empty">아직 올라온 차관리 상식이 없습니다.</div>';
+  // 탭 전환 (작업일지 / 차관리 상식)
+  document.querySelectorAll('[data-blog-tab]').forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.blogTab;
+      document.querySelectorAll('[data-blog-tab]').forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-blog-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.blogPanel !== key));
+    });
+  });
   try {
     const res = await fetch(`data/blog.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
@@ -1076,9 +1092,13 @@ async function renderBlogPosts() {
     const posts = data.posts || [];
     if (homeBox) homeBox.innerHTML = posts.length ? posts.slice(0, 3).map(card).join('') : empty;
     if (pageBox) pageBox.innerHTML = posts.length ? posts.map(card).join('') : empty;
+    const tips = data.tips || [];
+    if (tipsBox) tipsBox.innerHTML = tips.length ? tips.map(card).join('') : emptyTips;
   } catch (err) {
     document.querySelector('#blogSection')?.classList.add('hidden');
-    if (pageBox) pageBox.innerHTML = '<div class="blog-empty">작업 일지를 불러오지 못했습니다. 아래 버튼으로 블로그에서 확인해 주세요.</div>';
+    const fail = '<div class="blog-empty">글을 불러오지 못했습니다. 아래 버튼으로 블로그에서 확인해 주세요.</div>';
+    if (pageBox) pageBox.innerHTML = fail;
+    if (tipsBox) tipsBox.innerHTML = fail;
   }
 }
 
