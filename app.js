@@ -626,8 +626,15 @@ function buildQuote(form) {
   if (bundled) {
     lines.push(['전체 유리 유막제거+발수코팅 묶음가', window.AHC_PRICES.glassBundleFor(cls, svc)]);
   }
+  // 글라스루프(지붕 통유리) 유막제거 + 발수코팅을 함께 고르면 묶음가 한 줄로
+  const roofGlass = window.AHC_PRICES.ROOF_GLASS || [];
+  const roofBundled = roofGlass.length && roofGlass.every((n) => options.includes(n));
+  if (roofBundled) {
+    lines.push(['글라스루프 유막제거+발수코팅 묶음가', window.AHC_PRICES.roofBundleFor(cls)]);
+  }
   options.forEach((name) => {
     if (bundled && glassFull.includes(name)) return;
+    if (roofBundled && roofGlass.includes(name)) return;
     const pct = optionRatePct(name, svc);
     let shown = (window.AHC_PRICES.PREMIUM_ADDS || []).includes(name) ? `${name}(전면)` : name;
     if (window.AHC_PRICES.isLeatherUpgrade && window.AHC_PRICES.isLeatherUpgrade(name, svc)) shown = `${name} 업그레이드 (포함된 코팅 차감)`;
@@ -754,6 +761,13 @@ function renderOptionNotice(form) {
   const fullUpgrade = form.querySelector('[name="options"][value="프리미엄 전체 유리 업그레이드"]:checked');
   if (fullGlass.length === 2) {
     msgs.push('💧 전체 유리 유막제거와 발수코팅을 함께 고르셔서 묶음가로 계산했어요.');
+  }
+  const roofPicked = (window.AHC_PRICES.ROOF_GLASS || []).filter((n) => form.querySelector(`[name="options"][value="${n}"]:checked`));
+  if (roofPicked.length === 2) {
+    msgs.push('💧 글라스루프 유막제거와 발수코팅을 함께 고르셔서 묶음가로 계산했어요.');
+  }
+  if (roofPicked.length) {
+    msgs.push('🪟 글라스루프는 테슬라처럼 지붕이 통유리인 차량의 지붕 유리 작업이에요. 전면·전체 유리 요금에 추가되는 금액이고, 일반 개폐식 선루프는 해당되지 않아요.');
   }
   if (fullGlass.length || fullUpgrade) {
     msgs.push('🚪 전체 유리는 앞·옆·뒷유리를 작업해요 (선루프 제외). 옆유리는 창문을 조금 내려야 윗부분까지 작업돼요. 비대면으로 창문을 내릴 수 없으면 문틀 안쪽 윗부분은 제외될 수 있어요.');

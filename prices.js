@@ -19,6 +19,7 @@
      data-p="optc:월세차 고급 업그레이드|경차"  옵션을 그 차종 크기로
      data-p="resin:보통"                  송진 단계별 (resin = 전체 단계)
      data-p="glassbundle:"                전체 유리 유막+발수 묶음가 (sizes / sizeswon, 또는 glassbundle:0 크기별)
+     data-p="roofbundle:"                 글라스루프 유막+발수 묶음가 (같은 모양) · roofall: = 전체 유리 묶음 + 글라스루프 묶음
      data-p="plusreg:경차"                고급을 따로 할 때 금액 (기본 + 왁스 + 가죽시트 코팅 정가)
      data-p="plussave:경차"               고급 세차로 아끼는 금액  (premsave: 프리미엄)
      data-p="premreg:경차"               프리미엄을 따로 할 때 금액 (위 금액 + 유막·발수 정가)
@@ -63,6 +64,8 @@
     '발수코팅':               [20000, 25000, 30000],
     '유리 유막제거 (전체)':   [35000, 45000, 55000],   // 전면·옆·뒷유리 (선루프 제외)
     '발수코팅 (전체)':        [45000, 55000, 65000],   // 전면·옆·뒷유리 (선루프 제외)
+    '글라스루프 유막제거':    [20000, 25000, 30000],   // 테슬라 등 지붕이 통유리인 차량 — 전면/전체 유리 요금에 '추가'
+    '글라스루프 발수코팅':    [25000, 30000, 35000],   // 〃 (둘 다 고르면 아래 ROOF_BUNDLE 묶음가)
     '엔진룸 클리닝':          [20000, 25000, 30000],
     '송진 제거':              [15000, 15000, 15000]    // 예상 금액은 가벼움 기준 — 단계별 요금은 아래 RESIN
   };
@@ -82,7 +85,7 @@
      "프리미엄 ≤ 고급 + 같은 옵션" 과 "프리미엄 > 기본 + 같은 옵션" 순서가 지켜집니다. */
   var PREMIUM_GLASS_RATE = 0.1;
   /* 할인하지 않는 옵션 (현장 견적이거나 월세차 전용 업그레이드) */
-  var NO_DISCOUNT = ['송진 제거', '월세차 고급 업그레이드', '프리미엄 전체 유리 업그레이드'];
+  var NO_DISCOUNT = ['송진 제거', '월세차 고급 업그레이드', '프리미엄 전체 유리 업그레이드', '글라스루프 유막제거', '글라스루프 발수코팅'];
 
   /* 전체 유리: 유막제거(전체) + 발수코팅(전체)를 함께 고르면 묶음가 [소형, 중형, 대형] (원)
      묶음가에는 상품 할인(고급·월세차·프리미엄)을 중복 적용하지 않습니다. */
@@ -90,6 +93,12 @@
   var GLASS_FULL_BUNDLE = [70000, 85000, 100000];
   /* 전면 ↔ 전체 짝 (둘 중 하나만 고를 수 있음) */
   var GLASS_PAIRS = { '유리 유막제거': '유리 유막제거 (전체)', '발수코팅': '발수코팅 (전체)' };
+
+  /* 글라스루프(지붕이 통유리인 차량: 테슬라 등) — 전면/전체 유리 요금에 '추가'로 받는 옵션
+     유막제거 + 발수코팅을 함께 고르면 묶음가 [소형, 중형, 대형] (원) — 묶음가에는 상품 할인을 중복 적용하지 않습니다.
+     전체 유리 묶음 + 글라스루프 묶음 = 테슬라 '전체 유리 + 루프' 총액 (아래 ROOF_ALL 로 화면에 표시) */
+  var ROOF_GLASS = ['글라스루프 유막제거', '글라스루프 발수코팅'];
+  var ROOF_BUNDLE = [40000, 48000, 57000];
 
   /* 고급 세차에 포함된 옵션 — "따로 하면" 비교용 (기본 세차 + 이 옵션들 정가) */
   var PLUS_ADDS = ['고급 왁스코팅', '가죽시트 코팅'];
@@ -140,6 +149,14 @@
     var k = SIZE_OF_CLASS[cls] != null ? SIZE_OF_CLASS[cls] : 0;
     return GLASS_FULL_BUNDLE[k];   // 묶음가 자체가 할인가 — 상품 할인은 중복 적용하지 않음
   }
+
+  /* 글라스루프 묶음가 (상품 할인 중복 없음) */
+  function roofBundleFor(cls) {
+    var k = SIZE_OF_CLASS[cls] != null ? SIZE_OF_CLASS[cls] : 0;
+    return ROOF_BUNDLE[k];
+  }
+  /* 테슬라 등 글라스루프 차량이 전체 유리 + 루프까지 모두 할 때 (묶음가 + 묶음가) */
+  var ROOF_ALL = [0, 1, 2].map(function (k) { return GLASS_FULL_BUNDLE[k] + ROOF_BUNDLE[k]; });
 
   /* 실내 단독 세차 — 고급 세차 수준 실내 관리(가죽시트 코팅 포함), 크기별 [소형, 중형, 대형]
      승합은 시트·레일이 많아 따로 정함. 조건: 외부+내부보다 싸고, (실내 단독 + 외부)는 고급 세차보다 비싸게 */
@@ -210,6 +227,11 @@
       if (parts[0] !== '') return GLASS_FULL_BUNDLE[+parts[0]] == null ? null : fmt(GLASS_FULL_BUNDLE[+parts[0]], pf || 'mans');
       return SIZE_LABEL.map(function (l, k) { return l + ' ' + fmt(GLASS_FULL_BUNDLE[k], pf === 'sizeswon' ? 'won' : 'mans'); }).join(' · ');
     }
+    if (kind === 'roofbundle' || kind === 'roofall') {   /* data-p="roofbundle:" sizes 모양 · "roofbundle:1" 크기별 / roofall = 전체 유리 묶음 + 글라스루프 묶음 */
+      var arr = kind === 'roofbundle' ? ROOF_BUNDLE : ROOF_ALL;
+      if (parts[0] !== '') return arr[+parts[0]] == null ? null : fmt(arr[+parts[0]], pf || 'mans');
+      return SIZE_LABEL.map(function (l, k) { return l + ' ' + fmt(arr[k], pf === 'sizeswon' ? 'won' : 'mans'); }).join(' · ');
+    }
     if (kind === 'indiff') {   /* data-p="indiff:경차" 외부+내부 − 외부 (실내 추가 금액) · "indiff:" 가장 적은 금액 */
       var diffOf = function (c) { return TABLE[c]['외부+내부세차'] - TABLE[c]['일일 외부세차']; };
       if (parts[0] === '') return fmt(Math.min.apply(null, Object.keys(TABLE).map(diffOf)), pf);
@@ -259,6 +281,7 @@
     TABLE: TABLE, OPTIONS: OPTIONS, RESIN: RESIN,
     BIZ_PLAN: BIZ_PLAN, BIZ_PLAN_CLASSES: BIZ_PLAN_CLASSES, MONTHLY_SERVICES: MONTHLY_SERVICES, isMonthly: isMonthly,
     GLASS_FULL: GLASS_FULL, GLASS_FULL_BUNDLE: GLASS_FULL_BUNDLE, GLASS_PAIRS: GLASS_PAIRS, glassBundleFor: glassBundleFor,
+    ROOF_GLASS: ROOF_GLASS, ROOF_BUNDLE: ROOF_BUNDLE, ROOF_ALL: ROOF_ALL, roofBundleFor: roofBundleFor,
     INTERIOR_ONLY: INTERIOR_ONLY,
     PREMIUM_ADDS: PREMIUM_ADDS, PREMIUM_REGULAR: PREMIUM_REGULAR, PLUS_ADDS: PLUS_ADDS, PLUS_REGULAR: PLUS_REGULAR,
     OPTION_DISCOUNT: OPTION_DISCOUNT, PREMIUM_GLASS_RATE: PREMIUM_GLASS_RATE, NO_DISCOUNT: NO_DISCOUNT, optionRate: optionRate, optionFor: optionFor, isLeatherUpgrade: isLeatherUpgrade,
