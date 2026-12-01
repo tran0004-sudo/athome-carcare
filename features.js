@@ -213,7 +213,7 @@ try {
         };
         if (window.daum && window.daum.Postcode) { show(); return; }
         var sc = document.createElement('script');
-        sc.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+        sc.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
         sc.onload = show;
         sc.onerror = function () {   /* 검색 창을 못 불러오면 직접 입력으로 */
           tInput.dataset.manual = '1';
