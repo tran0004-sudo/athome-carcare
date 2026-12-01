@@ -17,7 +17,7 @@
      data-p="opt:발수코팅"                옵션 (소형 기준, 또는 sizes/range 모양)
      data-p="opt:발수코팅|1"              옵션 크기별 (0 소형 · 1 중형 · 2 대형)
      data-p="optc:월세차 고급 업그레이드|경차"  옵션을 그 차종 크기로
-     data-p="travel:1권"                  지역별 출장비 (기본권 · 1권 · 2권) — 동네 목록은 아래 TRAVEL_ZONES
+     data-p="travel:basekm"               출장비 기본 거리(10km) · travel:stepkm 단위 거리(5km) · travel:stepfee 단위당 금액(5,000원)
      data-p="resin:보통"                  송진 단계별 (resin = 전체 단계)
      data-p="glassbundle:"                전체 유리 유막+발수 묶음가 (sizes / sizeswon, 또는 glassbundle:0 크기별)
      data-p="roofbundle:"                 글라스루프 유막+발수 묶음가 (같은 모양) · roofall: = 전체 유리 묶음 + 글라스루프 묶음
@@ -189,36 +189,38 @@
     TABLE[cls]['프리미엄 세차'] = TABLE[cls]['고급 세차'] + floor1000(adds * (1 - PREMIUM_GLASS_RATE));
   });
 
-  /* ── 출장비 (지역별) ──────────────────────────────────────
-     기준점은 중산지구·시지. 기본권은 추가 출장비 없이, 멀수록 단계별로 출장비를 받습니다.
-     금액·동네는 여기 한 곳에서만 고칩니다 (예약 화면 · 요금 탭 · price.html 이 모두 읽음).
+  /* ── 출장비 (거리 기준) ──────────────────────────────────
+     손님이 고른 주소에서 기준점(중산지구)까지의 거리(km)로 정합니다.
+     10km까지는 기본(추가 없음), 그 뒤로 5km 단위마다 5,000원씩 더합니다.
+       10.0km → 0원 · 10.1~15km → 5,000원 · 15.1~20km → 10,000원 …
+     거리 계산은 서버 함수(supabase/functions/travel-distance)가 하고, 금액 규칙은 여기 한 곳에서만 고칩니다.
      월세차는 방문할 때마다 같은 출장비를 받습니다 (월 2회 = 2번, 월 4회 = 4번). */
-  var TRAVEL_ZONES = [
-    { id: 'base', name: '기본권', fee: 0, label: '기본',
-      areas: ['경산 중산동', '경산 사동', '경산 옥산동', '경산 정평동', '수성구 시지동', '수성구 신매동', '수성구 사월동', '수성구 고산동'] },
-    { id: 'z1', name: '1권', fee: 5000, label: '출장비 +5,000원',
-      areas: ['경산 중방동', '경산 서부동', '경산 남부동', '경산 북부동', '경산 삼풍동', '경산 계양동', '경산 백천동', '경산 압량읍', '수성구 그 밖의 동', '대구 동구', '대구 남구'] },
-    { id: 'z2', name: '2권', fee: 10000, label: '출장비 +10,000원',
-      areas: ['경산 하양읍', '경산 진량읍', '경산 와촌면', '경산 자인면', '경산 남산면', '경산 용성면', '대구 중구', '대구 북구', '대구 서구', '대구 달서구', '달성군'] }
-  ];
-  /* 위 목록에 없는 지역 — 출장비는 카카오톡으로 따로 협의 */
-  var TRAVEL_ETC = '그 밖의 지역 (카톡 협의)';
+  var TRAVEL_BASE_KM = 10;      /* 이 거리까지는 출장비 없음 */
+  var TRAVEL_STEP_KM = 5;       /* 이후 몇 km 단위로 */
+  var TRAVEL_STEP_FEE = 5000;   /* 단위마다 더하는 금액 */
+  /* 거리를 못 구한 경우(지도 서비스 오류 등) — 출장비는 카카오톡으로 따로 협의 */
+  var TRAVEL_ETC = 'etc';
   /* 월세차 상품별 방문 횟수 (출장비는 방문 횟수만큼) */
   var MONTHLY_VISITS = { '월 2회': 2, '월 4회': 4 };
   MONTHLY_VISITS[BIZ_PLAN] = 4;
 
-  function travelInfo(area) {
-    if (!area) return null;
-    if (area === TRAVEL_ETC) return { zone: null, name: '권외', fee: 0, etc: true, area: area };
-    for (var i = 0; i < TRAVEL_ZONES.length; i++) {
-      if (TRAVEL_ZONES[i].areas.indexOf(area) >= 0) return { zone: TRAVEL_ZONES[i], name: TRAVEL_ZONES[i].name, fee: TRAVEL_ZONES[i].fee, etc: false, area: area };
-    }
-    return null;
+  function travelFeeForKm(km) {
+    km = Math.round(Number(km) * 10) / 10;
+    if (!(km > TRAVEL_BASE_KM)) return 0;
+    return Math.ceil((km - TRAVEL_BASE_KM) / TRAVEL_STEP_KM - 1e-9) * TRAVEL_STEP_FEE;
+  }
+  /* 예약 폼의 travelKm 값("12.4" 또는 "etc")을 출장비 정보로 */
+  function travelInfo(v) {
+    if (v == null || v === '') return null;
+    if (v === TRAVEL_ETC) return { km: null, name: '협의', fee: 0, etc: true };
+    var km = Math.round(parseFloat(v) * 10) / 10;
+    if (isNaN(km) || km < 0) return null;
+    return { km: km, name: km + 'km', fee: travelFeeForKm(km), etc: false };
   }
   /* 이 상품에서 출장비를 몇 번 받는지 (일일세차 1번, 월세차는 방문 횟수) */
   function travelVisits(svc) { return MONTHLY_VISITS[svc] || 1; }
-  function travelTotal(area, svc) {
-    var t = travelInfo(area); if (!t) return 0;
+  function travelTotal(v, svc) {
+    var t = travelInfo(v); if (!t) return 0;
     return t.fee * travelVisits(svc);
   }
 
@@ -276,10 +278,11 @@
     if (kind === 'premsave') { v = PREMIUM_REGULAR[parts[0]] - (TABLE[parts[0]] || {})['프리미엄 세차']; return isNaN(v) ? null : fmt(v, pf); }
     if (kind === 'premreg') { v = PREMIUM_REGULAR[parts[0]]; return v == null ? null : fmt(v, pf); }
     if (kind === 'rate') { v = parts[0] === '프리미엄 포함 유리' ? PREMIUM_GLASS_RATE : OPTION_DISCOUNT[parts[0]]; return v == null ? null : Math.round(v * 100) + '%'; }
-    if (kind === 'travel') {   /* data-p="travel:1권" 그 권역 출장비 (0원이면 '기본') */
-      var zone = TRAVEL_ZONES.filter(function (z) { return z.name === parts[0]; })[0];
-      if (!zone) return null;
-      return zone.fee ? fmt(zone.fee, pf || 'won') : '기본';
+    if (kind === 'travel') {   /* data-p="travel:basekm" 기본 거리 · "travel:stepkm" 단위 거리 · "travel:stepfee" 단위당 금액 */
+      if (parts[0] === 'basekm') return TRAVEL_BASE_KM + 'km';
+      if (parts[0] === 'stepkm') return TRAVEL_STEP_KM + 'km';
+      if (parts[0] === 'stepfee') return fmt(TRAVEL_STEP_FEE, pf || 'won');
+      return null;
     }
     if (kind === 'from') { v = dailyFrom(parts[0]); return isNaN(v) ? null : fmt(v, pf || 'man~'); }
     if (kind === 'save4' || kind === 'save2') { v = monthlySave(parts[0], kind === 'save4' ? 4 : 2); return isNaN(v) ? null : fmt(v, pf); }
@@ -314,16 +317,6 @@
       var s = text(els[k].getAttribute('data-p'), els[k].getAttribute('data-pf'));
       if (s != null && els[k].textContent !== s) els[k].textContent = s;
     }
-    /* 출장비 안내의 동네 목록 — data-travel-areas="base|z1|z2" 에 TRAVEL_ZONES 의 동네를 채움 */
-    var tl = (scope || document).querySelectorAll('[data-travel-areas]');
-    for (var m = 0; m < tl.length; m++) {
-      var id = tl[m].getAttribute('data-travel-areas');
-      var z = TRAVEL_ZONES.filter(function (zz) { return zz.id === id; })[0];
-      if (z) {
-        var list = z.areas.join(' · ');
-        if (tl[m].textContent !== list) tl[m].textContent = list;
-      }
-    }
   }
 
   var api = {
@@ -335,7 +328,7 @@
     PREMIUM_ADDS: PREMIUM_ADDS, PREMIUM_REGULAR: PREMIUM_REGULAR, PLUS_ADDS: PLUS_ADDS, PLUS_REGULAR: PLUS_REGULAR,
     OPTION_DISCOUNT: OPTION_DISCOUNT, PREMIUM_GLASS_RATE: PREMIUM_GLASS_RATE, NO_DISCOUNT: NO_DISCOUNT, optionRate: optionRate, optionFor: optionFor, isLeatherUpgrade: isLeatherUpgrade,
     SIZE_OF_CLASS: SIZE_OF_CLASS, SIZE_LABEL: SIZE_LABEL,
-    TRAVEL_ZONES: TRAVEL_ZONES, TRAVEL_ETC: TRAVEL_ETC, travelInfo: travelInfo, travelVisits: travelVisits, travelTotal: travelTotal,
+    TRAVEL_BASE_KM: TRAVEL_BASE_KM, TRAVEL_STEP_KM: TRAVEL_STEP_KM, TRAVEL_STEP_FEE: TRAVEL_STEP_FEE, TRAVEL_ETC: TRAVEL_ETC, travelFeeForKm: travelFeeForKm, travelInfo: travelInfo, travelVisits: travelVisits, travelTotal: travelTotal,
     dailyFrom: dailyFrom, monthlySave: monthlySave, fmt: fmt, text: text, render: render
   };
   root.AHC_PRICES = api;

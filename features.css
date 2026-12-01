@@ -810,3 +810,14 @@ details.menu-stairs[open]>summary::after{content:"접기";background:#1f7a55;col
 .travel-fee-card .travel-zones em{font-style:normal;font-weight:800;color:#0a5c4c;text-align:right}
 .travel-fee-card .travel-zones small{grid-column:1/-1;font-size:12px;line-height:1.5;color:#5b6b64;word-break:keep-all}
 .travel-fee-card p{margin:6px 0 0;font-size:13px;line-height:1.6;word-break:keep-all}
+
+/* 방문 주소 검색 → 거리 계산 (2026-12) */
+#bookingForm .travel-addr-row{display:flex;gap:8px;margin-top:6px}
+#bookingForm .travel-addr-row input{flex:1;min-width:0;cursor:pointer}
+#bookingForm .travel-addr-row button{flex:none;white-space:nowrap;padding:0 14px;border:1px solid #8bcbbd;border-radius:12px;color:var(--green);background:#fff;font-weight:800}
+.travel-post-layer{position:fixed;inset:0;z-index:9999;background:rgba(10,20,17,.55);display:flex;align-items:flex-end;justify-content:center}
+.travel-post-layer[hidden]{display:none}
+.travel-post-box{width:100%;max-width:520px;height:82vh;background:#fff;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.travel-post-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e3eae6}
+.travel-post-head button{border:0;background:none;font-size:20px;line-height:1;padding:4px 8px}
+.travel-post-body{flex:1;min-height:0}

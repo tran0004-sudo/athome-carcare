@@ -120,7 +120,7 @@ try {
 (function () {
   'use strict';
   var KEY = 'athomeBookingProfile';
-  var FIELDS = ['customerName', 'phone', 'apartment', 'travelArea', 'plate'];
+  var FIELDS = ['customerName', 'phone', 'apartment', 'travelAddr', 'travelKm', 'plate'];
 
   function store(get, value) {
     try {
@@ -153,6 +153,88 @@ try {
       aptLabel.classList.add('span-2');
     }
     if (addr) addr.closest('label').classList.add('bk-hide');
+
+    /* 1-1) 방문 주소 검색 → 중산지구까지 거리 자동 계산 → 출장비 (거리는 서버 함수 travel-distance 가 계산) */
+    var tInput = $('#travelAddrInput'), tKm = $('#travelKmInput'), tBtn = $('#travelAddrBtn');
+    if (tInput && tKm && tBtn) {
+      var TRAVEL_FN = 'https://xejdhnwqqaamujkebvne.supabase.co/functions/v1/travel-distance';
+      var TRAVEL_KEY = 'sb_publishable_ZMYuEmyPRMc0Q3c2q2Ok3A_vjCYppoE';   /* 공개 키(publishable)라 코드에 있어도 됩니다 */
+      var tSeq = 0;
+      var syncTravel = function () {
+        tInput.setCustomValidity(tKm.value ? '' : '주소 검색 버튼으로 방문 주소를 골라 주세요');
+      };
+      var lookupTravel = function (addr) {
+        var my = ++tSeq;
+        form.dataset.travelState = 'loading';
+        tKm.value = ''; syncTravel(); fire(tKm, 'change');
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+        fetch(TRAVEL_FN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: TRAVEL_KEY },
+          body: JSON.stringify({ address: addr }),
+          signal: ctl ? ctl.signal : undefined
+        }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (j) {
+          clearTimeout(timer);
+          if (my !== tSeq) return;
+          delete form.dataset.travelState;
+          /* 거리를 못 구하면 'etc' → 카톡 협의로 넘어가고 예약은 그대로 할 수 있어요 */
+          tKm.value = (j && j.ok && typeof j.km === 'number') ? String(j.km) : window.AHC_PRICES.TRAVEL_ETC;
+          syncTravel(); fire(tKm, 'change');
+        });
+      };
+
+      /* 주소 검색 창 (다음 우편번호 서비스, 무료·키 없음) */
+      var layer = document.createElement('div');
+      layer.className = 'travel-post-layer';
+      layer.hidden = true;
+      layer.innerHTML = '<div class="travel-post-box"><div class="travel-post-head"><b>방문 주소 검색</b><button type="button" aria-label="닫기">✕</button></div><div class="travel-post-body"></div></div>';
+      document.body.appendChild(layer);
+      var postBody = layer.querySelector('.travel-post-body');
+      var closeLayer = function () { layer.hidden = true; postBody.innerHTML = ''; };
+      layer.querySelector('button').addEventListener('click', closeLayer);
+      layer.addEventListener('click', function (e) { if (e.target === layer) closeLayer(); });
+
+      var openSearch = function () {
+        var show = function () {
+          layer.hidden = false;
+          postBody.innerHTML = '';
+          new window.daum.Postcode({
+            width: '100%', height: '100%',
+            oncomplete: function (d) {
+              var a = d.roadAddress || d.jibunAddress || d.address || '';
+              closeLayer();
+              if (!a) return;
+              tInput.value = a;
+              if (apt && !apt.value.trim() && d.apartment === 'Y' && d.buildingName) { apt.value = d.buildingName; fire(apt, 'input'); }
+              lookupTravel(a);
+            }
+          }).embed(postBody);
+        };
+        if (window.daum && window.daum.Postcode) { show(); return; }
+        var sc = document.createElement('script');
+        sc.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+        sc.onload = show;
+        sc.onerror = function () {   /* 검색 창을 못 불러오면 직접 입력으로 */
+          tInput.dataset.manual = '1';
+          tInput.placeholder = '주소를 직접 입력해 주세요';
+          tInput.focus();
+        };
+        document.head.appendChild(sc);
+      };
+      tBtn.addEventListener('click', openSearch);
+      tInput.addEventListener('click', function () { if (!tInput.dataset.manual) openSearch(); });
+      /* 검색 창으로만 고르게: 직접 입력은 막고(검색 창을 못 불러온 경우만 허용) */
+      tInput.addEventListener('keydown', function (e) {
+        if (tInput.dataset.manual || e.key === 'Tab') return;
+        e.preventDefault();
+        if (e.key === 'Enter') openSearch();
+      });
+      tInput.addEventListener('paste', function (e) { if (!tInput.dataset.manual) e.preventDefault(); });
+      tInput.addEventListener('change', function () { if (tInput.dataset.manual && tInput.value.trim().length >= 4) lookupTravel(tInput.value.trim()); });
+      form.addEventListener('change', syncTravel);
+      syncTravel();
+    }
 
     /* 2) 차종 구분: 자동 선택이면 숨기고, 직접 입력(기타)일 때만 보여줌 */
     var cls = $('#carClassSelect');
@@ -319,6 +401,7 @@ try {
         var el = $('[name="' + n + '"]');
         if (el && !el.value && s[n]) { el.value = s[n]; used = true; }
       });
+      var kmEl = $('#travelKmInput'); if (kmEl) fire(kmEl, 'change');
       var brand = $('#carBrandSelect'), model = $('#carModelSelect'), cust = $('#carCustomInput');
       if (brand && !brand.value && s.carBrand) {
         brand.value = s.carBrand;

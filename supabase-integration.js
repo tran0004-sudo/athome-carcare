@@ -1313,16 +1313,16 @@ ${linkLines ? '\n' + linkLines : ''}
       ? [(pickedPromo.closest('label')?.querySelector('span')?.firstChild?.textContent || '').trim()].filter(Boolean)
       : [];
     const referrer = String(fd.get('referrer') || '').trim();
-    // 방문 지역·출장비 (예약 메모에 남겨 관리자 화면·알림에서 바로 보이게 함)
-    const travelArea = String(fd.get('travelArea') || '').trim();
-    const travelInfo = window.AHC_PRICES.travelInfo(travelArea);
+    // 방문 주소·거리·출장비 (예약 메모에 남겨 관리자 화면·알림에서 바로 보이게 함)
+    const travelAddr = String(fd.get('travelAddr') || '').trim();
+    const travelInfo = window.AHC_PRICES.travelInfo(String(fd.get('travelKm') || '').trim());
     let travelNote = '';
     if (travelInfo) {
       const visits = window.AHC_PRICES.travelVisits(exactSvc);
       const feeText = travelInfo.etc ? '카톡 협의'
-        : !travelInfo.fee ? '무료'
+        : !travelInfo.fee ? '추가 없음'
         : `${travelInfo.fee.toLocaleString('ko-KR')}원${visits > 1 ? ` × ${visits}회 = ${(travelInfo.fee * visits).toLocaleString('ko-KR')}원` : ''}`;
-      travelNote = `\n[방문 지역: ${travelArea} · ${travelInfo.name} · 출장비 ${feeText}]`;
+      travelNote = `\n[방문 주소: ${travelAddr}${travelInfo.etc ? '' : ` · 중산지구에서 약 ${travelInfo.name}`} · 출장비 ${feeText}]`;
     }
     const payload  = {
       customer_name:  String(fd.get('customerName') || '').trim(),
