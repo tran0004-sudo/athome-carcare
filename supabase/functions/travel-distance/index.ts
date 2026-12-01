@@ -10,7 +10,7 @@
 //
 // 필요한 값 (Supabase 대시보드 → Edge Functions → Secrets):
 //   KAKAO_REST_API_KEY      ← 카카오 디벨로퍼스 REST API 키 (채팅·코드·저장소에 넣지 마세요)
-//   TRAVEL_ORIGIN_ADDRESS   ← 출장비 기준점 주소 (없으면 "경북 경산시 중산동")
+//   TRAVEL_ORIGIN_ADDRESS   ← 출장비 기준점 주소 (없으면 "대구 시지3차 서한이다음")
 // 선택:
 //   TRAVEL_ROAD_FACTOR      ← 직선거리에 곱할 도로 보정값 (기본 1.3)
 //   USE_KAKAO_DIRECTIONS    ← "true" 면 카카오모빌리티 길찾기(실제 도로거리)를 먼저 시도.
@@ -18,7 +18,7 @@
 //   ALLOWED_ORIGINS         ← 쉼표로 구분 (기본 https://athomecarcare.kr,https://www.athomecarcare.kr)
 
 const KAKAO_KEY = Deno.env.get("KAKAO_REST_API_KEY") ?? "";
-const ORIGIN_ADDRESS = Deno.env.get("TRAVEL_ORIGIN_ADDRESS") ?? "경북 경산시 중산동";
+const ORIGIN_ADDRESS = Deno.env.get("TRAVEL_ORIGIN_ADDRESS") ?? "대구 시지3차 서한이다음";
 const ROAD_FACTOR = Number(Deno.env.get("TRAVEL_ROAD_FACTOR") ?? "1.3") || 1.3;
 const USE_DIRECTIONS = (Deno.env.get("USE_KAKAO_DIRECTIONS") ?? "").toLowerCase() === "true";
 const ALLOWED = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://athomecarcare.kr,https://www.athomecarcare.kr")
@@ -55,14 +55,13 @@ async function kakaoGet(url: string): Promise<any> {
   return r.json();
 }
 
-async function geocode(address: string): Promise<Point | null> {
-  const a = await kakaoGet(`https://dapi.kakao.com/v2/local/search/address.json?size=1&query=${encodeURIComponent(address)}`);
-  let d = a?.documents?.[0];
-  if (!d) {
-    // 주소로 안 잡히면 장소(건물·아파트 이름)로 한 번 더 찾기
-    const k = await kakaoGet(`https://dapi.kakao.com/v2/local/search/keyword.json?size=1&query=${encodeURIComponent(address)}`);
-    d = k?.documents?.[0];
-  }
+async function geocode(address: string, nameFirst = false): Promise<Point | null> {
+  // 아파트·건물 이름은 장소 검색이 더 정확해서, 기준점은 장소 검색을 먼저 시도합니다.
+  const byAddress = async () =>
+    (await kakaoGet(`https://dapi.kakao.com/v2/local/search/address.json?size=1&query=${encodeURIComponent(address)}`))?.documents?.[0];
+  const byKeyword = async () =>
+    (await kakaoGet(`https://dapi.kakao.com/v2/local/search/keyword.json?size=1&query=${encodeURIComponent(address)}`))?.documents?.[0];
+  const d = nameFirst ? ((await byKeyword()) ?? (await byAddress())) : ((await byAddress()) ?? (await byKeyword()));
   if (!d) return null;
   const x = Number(d.x), y = Number(d.y);
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
@@ -106,7 +105,7 @@ Deno.serve(async (req) => {
   if (address.length < 4 || address.length > 200) return reply(400, { ok: false, reason: "bad_address" });
 
   try {
-    originCache ??= await geocode(ORIGIN_ADDRESS);
+    originCache ??= await geocode(ORIGIN_ADDRESS, true);
     if (!originCache) return reply(200, { ok: false, reason: "origin_not_found" });
     const dest = await geocode(address);
     if (!dest) return reply(200, { ok: false, reason: "not_found" });
