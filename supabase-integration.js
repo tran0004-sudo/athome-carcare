@@ -1322,7 +1322,7 @@ ${linkLines ? '\n' + linkLines : ''}
       const feeText = travelInfo.etc ? '카톡 협의'
         : !travelInfo.fee ? '추가 없음'
         : `${travelInfo.fee.toLocaleString('ko-KR')}원${visits > 1 ? ` × ${visits}회 = ${(travelInfo.fee * visits).toLocaleString('ko-KR')}원` : ''}`;
-      travelNote = `\n[방문 주소: ${travelAddr}${travelInfo.etc ? '' : ` · 정평역 기준 약 ${travelInfo.name}`} · 출장비 ${feeText}]`;
+      travelNote = `\n[방문 주소: ${travelAddr}${travelInfo.etc ? '' : ` · 사월역 기준 약 ${travelInfo.name}`} · 출장비 ${feeText}]`;
     }
     const payload  = {
       customer_name:  String(fd.get('customerName') || '').trim(),

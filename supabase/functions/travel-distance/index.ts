@@ -10,7 +10,7 @@
 //
 // 필요한 값 (Supabase 대시보드 → Edge Functions → Secrets):
 //   KAKAO_REST_API_KEY      ← 카카오 디벨로퍼스 REST API 키 (채팅·코드·저장소에 넣지 마세요)
-//   TRAVEL_ORIGIN_ADDRESS   ← 출장비 기준점 주소 (없으면 "경산 정평역")
+//   TRAVEL_ORIGIN_ADDRESS   ← 출장비 기준점 주소 (없으면 "대구 사월역")
 // 선택:
 //   TRAVEL_ROAD_FACTOR      ← 직선거리에 곱할 도로 보정값 (기본 1.3)
 //   USE_KAKAO_DIRECTIONS    ← "true" 면 카카오모빌리티 길찾기(실제 도로거리)를 먼저 시도.
@@ -18,7 +18,7 @@
 //   ALLOWED_ORIGINS         ← 쉼표로 구분 (기본 https://athomecarcare.kr,https://www.athomecarcare.kr)
 
 const KAKAO_KEY = Deno.env.get("KAKAO_REST_API_KEY") ?? "";
-const ORIGIN_ADDRESS = Deno.env.get("TRAVEL_ORIGIN_ADDRESS") ?? "경산 정평역";
+const ORIGIN_ADDRESS = Deno.env.get("TRAVEL_ORIGIN_ADDRESS") ?? "대구 사월역";
 const ROAD_FACTOR = Number(Deno.env.get("TRAVEL_ROAD_FACTOR") ?? "1.3") || 1.3;
 const USE_DIRECTIONS = (Deno.env.get("USE_KAKAO_DIRECTIONS") ?? "").toLowerCase() === "true";
 const ALLOWED = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://athomecarcare.kr,https://www.athomecarcare.kr")

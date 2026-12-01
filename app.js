@@ -849,7 +849,7 @@ function renderTravelNote(form) {
   if (form.dataset.bookingMode === 'existing') { note.textContent = '기존 월세차 회원님은 계약 때 안내드린 대로 진행돼요. 방문 주소만 검색해 주세요.'; return; }
   if (!t) { note.textContent = `주소를 검색하면 출장비를 자동으로 계산해요. (${P.TRAVEL_BASE_KM}km까지 기본 · 이후 ${P.TRAVEL_STEP_KM}km마다 +${won(P.TRAVEL_STEP_FEE)})`; return; }
   if (t.etc) { note.textContent = '거리를 자동으로 계산하지 못했어요. 출장비는 카카오톡으로 먼저 협의한 뒤 확정해요.'; return; }
-  if (!t.fee) { note.textContent = `✅ 정평역 기준 약 ${t.name}예요. 출장비는 따로 붙지 않아요.`; return; }
+  if (!t.fee) { note.textContent = `✅ 사월역 기준 약 ${t.name}예요. 출장비는 따로 붙지 않아요.`; return; }
   const visits = P.travelVisits(svc);
   note.textContent = visits > 1
     ? `📍 약 ${t.name} · 출장비는 방문 1회당 ${won(t.fee)} · 월 ${visits}회 방문 ${won(t.fee * visits)}이 예상 금액에 더해져요.`
