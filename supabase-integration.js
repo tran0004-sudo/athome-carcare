@@ -1313,6 +1313,17 @@ ${linkLines ? '\n' + linkLines : ''}
       ? [(pickedPromo.closest('label')?.querySelector('span')?.firstChild?.textContent || '').trim()].filter(Boolean)
       : [];
     const referrer = String(fd.get('referrer') || '').trim();
+    // 방문 지역·출장비 (예약 메모에 남겨 관리자 화면·알림에서 바로 보이게 함)
+    const travelArea = String(fd.get('travelArea') || '').trim();
+    const travelInfo = window.AHC_PRICES.travelInfo(travelArea);
+    let travelNote = '';
+    if (travelInfo) {
+      const visits = window.AHC_PRICES.travelVisits(exactSvc);
+      const feeText = travelInfo.etc ? '카톡 협의'
+        : !travelInfo.fee ? '무료'
+        : `${travelInfo.fee.toLocaleString('ko-KR')}원${visits > 1 ? ` × ${visits}회 = ${(travelInfo.fee * visits).toLocaleString('ko-KR')}원` : ''}`;
+      travelNote = `\n[방문 지역: ${travelArea} · ${travelInfo.name} · 출장비 ${feeText}]`;
+    }
     const payload  = {
       customer_name:  String(fd.get('customerName') || '').trim(),
       phone:          String(fd.get('phone')        || '').trim(),
@@ -1324,7 +1335,7 @@ ${linkLines ? '\n' + linkLines : ''}
       service_type:   normalizeService(exactSvc),
       preferred_date: fd.get('preferredDate') || null,
       preferred_time: fd.get('preferredTime') || null,
-      memo: `${bookingIntentNote}${fd.get('privacyConsent') ? `\n[개인정보 수집·이용 동의: ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}]` : ''}\n[희망 서비스: ${exactSvc}]${options.length ? `\n[추가 옵션: ${options.join(', ')}]` : ''}${promoLabels.length ? `\n[적용 혜택: ${promoLabels.join(', ')}]` : ''}${referrer ? `\n[추천인: ${referrer}]` : ''}${String(fd.get('bizName') || '').trim() ? `\n[사업장: ${String(fd.get('bizName')).trim()} · 함께 맡기는 차량 ${fd.get('bizCount') || 1}대]` : ''}${quoteTotal && quoteTotal !== '-' ? `\n[예상 금액: ${quoteTotal}]` : ''}${memo ? `\n${memo}` : ''}`,
+      memo: `${bookingIntentNote}${fd.get('privacyConsent') ? `\n[개인정보 수집·이용 동의: ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}]` : ''}\n[희망 서비스: ${exactSvc}]${travelNote}${options.length ? `\n[추가 옵션: ${options.join(', ')}]` : ''}${promoLabels.length ? `\n[적용 혜택: ${promoLabels.join(', ')}]` : ''}${referrer ? `\n[추천인: ${referrer}]` : ''}${String(fd.get('bizName') || '').trim() ? `\n[사업장: ${String(fd.get('bizName')).trim()} · 함께 맡기는 차량 ${fd.get('bizCount') || 1}대]` : ''}${quoteTotal && quoteTotal !== '-' ? `\n[예상 금액: ${quoteTotal}]` : ''}${memo ? `\n${memo}` : ''}`,
       status: '접수',
     };
 

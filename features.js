@@ -120,7 +120,7 @@ try {
 (function () {
   'use strict';
   var KEY = 'athomeBookingProfile';
-  var FIELDS = ['customerName', 'phone', 'apartment', 'plate'];
+  var FIELDS = ['customerName', 'phone', 'apartment', 'travelArea', 'plate'];
 
   function store(get, value) {
     try {

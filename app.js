@@ -620,6 +620,16 @@ function buildQuote(form) {
   const base = PRICE_TABLE[cls] ? PRICE_TABLE[cls][svc] : undefined;
   const lines = [];
   if (base) lines.push([`${svc} (${cls})`, base]);
+  // 지역별 출장비 — 월세차는 방문 횟수만큼 (prices.js TRAVEL_ZONES)
+  const travel = window.AHC_PRICES.travelInfo(form.querySelector('[name="travelArea"]')?.value || '');
+  if (base && travel) {
+    if (travel.etc) {
+      lines.push(['출장비 (그 밖의 지역)', 0, '카톡으로 협의']);
+    } else if (travel.fee) {
+      const visits = window.AHC_PRICES.travelVisits(svc);
+      lines.push([visits > 1 ? `출장비 (${travel.name} · ${visits}회 방문)` : `출장비 (${travel.name})`, travel.fee * visits]);
+    }
+  }
   // 전체 유리 유막제거 + 발수코팅을 함께 고르면 묶음가 한 줄로
   const glassFull = window.AHC_PRICES.GLASS_FULL || [];
   const bundled = glassFull.length && glassFull.every((n) => options.includes(n));
@@ -802,6 +812,7 @@ function renderOptionNotice(form) {
 
 function renderQuote(form) {
   refreshOptionChips(form);
+  renderTravelNote(form);
   const linesEl = form.querySelector('#quoteLines');
   const totalEl = form.querySelector('#quoteTotal');
   const labelEl = form.querySelector('#quoteTotalLabel');
@@ -825,6 +836,40 @@ function renderQuote(form) {
     .join('');
   totalEl.textContent = q.ready ? won(q.total) : `${won(q.total)} + 세차 요금 상담`;
   renderDirtyNote(form, q.cls);
+}
+
+/* 방문 지역 선택 칸 — 동네 목록은 prices.js TRAVEL_ZONES 에서 읽음 */
+function fillTravelAreas(form) {
+  const sel = form.querySelector('#travelAreaSelect');
+  const P = window.AHC_PRICES;
+  if (!sel || !P.TRAVEL_ZONES || sel.options.length > 1) return;
+  P.TRAVEL_ZONES.forEach((z) => {
+    const group = document.createElement('optgroup');
+    group.label = `${z.name} · ${z.fee ? `출장비 +${won(z.fee)}` : '출장비 무료'}`;
+    z.areas.forEach((area) => group.append(new Option(area, area)));
+    sel.append(group);
+  });
+  const etc = document.createElement('optgroup');
+  etc.label = '권외';
+  etc.append(new Option(P.TRAVEL_ETC, P.TRAVEL_ETC));
+  sel.append(etc);
+}
+
+/* 방문 지역 아래 안내 한 줄 */
+function renderTravelNote(form) {
+  const note = form.querySelector('#travelNote');
+  if (!note) return;
+  const P = window.AHC_PRICES;
+  const svc = form.querySelector('[name="service"]')?.value || '';
+  const t = P.travelInfo(form.querySelector('[name="travelArea"]')?.value || '');
+  if (!t) { note.textContent = '중산·시지 일대는 출장비가 없고, 멀수록 지역별 출장비가 붙어요.'; return; }
+  if (form.dataset.bookingMode === 'existing') { note.textContent = '기존 월세차 회원님은 계약 때 안내드린 대로 진행돼요. 방문 지역만 골라 주세요.'; return; }
+  if (t.etc) { note.textContent = '목록에 없는 지역은 카카오톡으로 출장비를 먼저 협의한 뒤 확정해요.'; return; }
+  if (!t.fee) { note.textContent = `✅ ${t.name}: 출장비 무료예요.`; return; }
+  const visits = P.travelVisits(svc);
+  note.textContent = visits > 1
+    ? `${t.name} 출장비는 방문 1회당 ${won(t.fee)} · 월 ${visits}회 방문 ${won(t.fee * visits)}이 예상 금액에 더해져요.`
+    : `${t.name} 출장비 ${won(t.fee)}이 예상 금액에 더해져요.`;
 }
 
 /* 오염이 심한 차량 추가요금 안내 — 금액은 실내 집중세차 요금과 같음 */
@@ -854,6 +899,7 @@ function bindBookingExtras() {
   const classSel  = form.querySelector('#carClassSelect');
   const hint      = form.querySelector('#carClassHint');
   if (!brandSel || !modelSel || !hiddenCar || !classSel) return;
+  fillTravelAreas(form);
 
   brandSel.innerHTML = '<option value="">제조사를 선택하세요</option>'
     + CAR_DB.map(([brand]) => `<option value="${brand}">${brand}</option>`).join('')

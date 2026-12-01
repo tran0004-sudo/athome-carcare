@@ -17,6 +17,7 @@
      data-p="opt:발수코팅"                옵션 (소형 기준, 또는 sizes/range 모양)
      data-p="opt:발수코팅|1"              옵션 크기별 (0 소형 · 1 중형 · 2 대형)
      data-p="optc:월세차 고급 업그레이드|경차"  옵션을 그 차종 크기로
+     data-p="travel:1권"                  지역별 출장비 (기본권 · 1권 · 2권) — 동네 목록은 아래 TRAVEL_ZONES
      data-p="resin:보통"                  송진 단계별 (resin = 전체 단계)
      data-p="glassbundle:"                전체 유리 유막+발수 묶음가 (sizes / sizeswon, 또는 glassbundle:0 크기별)
      data-p="roofbundle:"                 글라스루프 유막+발수 묶음가 (같은 모양) · roofall: = 전체 유리 묶음 + 글라스루프 묶음
@@ -188,6 +189,39 @@
     TABLE[cls]['프리미엄 세차'] = TABLE[cls]['고급 세차'] + floor1000(adds * (1 - PREMIUM_GLASS_RATE));
   });
 
+  /* ── 출장비 (지역별) ──────────────────────────────────────
+     기준점은 중산지구·시지. 기본권은 무료, 멀수록 단계별로 출장비를 받습니다.
+     금액·동네는 여기 한 곳에서만 고칩니다 (예약 화면 · 요금 탭 · price.html 이 모두 읽음).
+     월세차는 방문할 때마다 같은 출장비를 받습니다 (월 2회 = 2번, 월 4회 = 4번). */
+  var TRAVEL_ZONES = [
+    { id: 'base', name: '기본권', fee: 0, label: '출장비 무료',
+      areas: ['경산 중산동', '경산 사동', '경산 옥산동', '경산 정평동', '수성구 시지동', '수성구 신매동', '수성구 사월동', '수성구 고산동'] },
+    { id: 'z1', name: '1권', fee: 5000, label: '출장비 +5,000원',
+      areas: ['경산 중방동', '경산 서부동', '경산 남부동', '경산 북부동', '경산 삼풍동', '경산 계양동', '경산 백천동', '경산 압량읍', '수성구 그 밖의 동', '대구 동구', '대구 남구'] },
+    { id: 'z2', name: '2권', fee: 10000, label: '출장비 +10,000원',
+      areas: ['경산 하양읍', '경산 진량읍', '경산 와촌면', '경산 자인면', '경산 남산면', '경산 용성면', '대구 중구', '대구 북구', '대구 서구', '대구 달서구', '달성군'] }
+  ];
+  /* 위 목록에 없는 지역 — 출장비는 카카오톡으로 따로 협의 */
+  var TRAVEL_ETC = '그 밖의 지역 (카톡 협의)';
+  /* 월세차 상품별 방문 횟수 (출장비는 방문 횟수만큼) */
+  var MONTHLY_VISITS = { '월 2회': 2, '월 4회': 4 };
+  MONTHLY_VISITS[BIZ_PLAN] = 4;
+
+  function travelInfo(area) {
+    if (!area) return null;
+    if (area === TRAVEL_ETC) return { zone: null, name: '권외', fee: 0, etc: true, area: area };
+    for (var i = 0; i < TRAVEL_ZONES.length; i++) {
+      if (TRAVEL_ZONES[i].areas.indexOf(area) >= 0) return { zone: TRAVEL_ZONES[i], name: TRAVEL_ZONES[i].name, fee: TRAVEL_ZONES[i].fee, etc: false, area: area };
+    }
+    return null;
+  }
+  /* 이 상품에서 출장비를 몇 번 받는지 (일일세차 1번, 월세차는 방문 횟수) */
+  function travelVisits(svc) { return MONTHLY_VISITS[svc] || 1; }
+  function travelTotal(area, svc) {
+    var t = travelInfo(area); if (!t) return 0;
+    return t.fee * travelVisits(svc);
+  }
+
   /* ── 계산 ─────────────────────────────────────────────── */
   function dailyFrom(cls) {
     var p = TABLE[cls]; if (!p) return NaN;
@@ -242,6 +276,11 @@
     if (kind === 'premsave') { v = PREMIUM_REGULAR[parts[0]] - (TABLE[parts[0]] || {})['프리미엄 세차']; return isNaN(v) ? null : fmt(v, pf); }
     if (kind === 'premreg') { v = PREMIUM_REGULAR[parts[0]]; return v == null ? null : fmt(v, pf); }
     if (kind === 'rate') { v = parts[0] === '프리미엄 포함 유리' ? PREMIUM_GLASS_RATE : OPTION_DISCOUNT[parts[0]]; return v == null ? null : Math.round(v * 100) + '%'; }
+    if (kind === 'travel') {   /* data-p="travel:1권" 그 권역 출장비 (0원이면 '무료') */
+      var zone = TRAVEL_ZONES.filter(function (z) { return z.name === parts[0]; })[0];
+      if (!zone) return null;
+      return zone.fee ? fmt(zone.fee, pf || 'won') : '무료';
+    }
     if (kind === 'from') { v = dailyFrom(parts[0]); return isNaN(v) ? null : fmt(v, pf || 'man~'); }
     if (kind === 'save4' || kind === 'save2') { v = monthlySave(parts[0], kind === 'save4' ? 4 : 2); return isNaN(v) ? null : fmt(v, pf); }
     if (kind === 'opt') {
@@ -275,6 +314,16 @@
       var s = text(els[k].getAttribute('data-p'), els[k].getAttribute('data-pf'));
       if (s != null && els[k].textContent !== s) els[k].textContent = s;
     }
+    /* 출장비 안내의 동네 목록 — data-travel-areas="base|z1|z2" 에 TRAVEL_ZONES 의 동네를 채움 */
+    var tl = (scope || document).querySelectorAll('[data-travel-areas]');
+    for (var m = 0; m < tl.length; m++) {
+      var id = tl[m].getAttribute('data-travel-areas');
+      var z = TRAVEL_ZONES.filter(function (zz) { return zz.id === id; })[0];
+      if (z) {
+        var list = z.areas.join(' · ');
+        if (tl[m].textContent !== list) tl[m].textContent = list;
+      }
+    }
   }
 
   var api = {
@@ -286,6 +335,7 @@
     PREMIUM_ADDS: PREMIUM_ADDS, PREMIUM_REGULAR: PREMIUM_REGULAR, PLUS_ADDS: PLUS_ADDS, PLUS_REGULAR: PLUS_REGULAR,
     OPTION_DISCOUNT: OPTION_DISCOUNT, PREMIUM_GLASS_RATE: PREMIUM_GLASS_RATE, NO_DISCOUNT: NO_DISCOUNT, optionRate: optionRate, optionFor: optionFor, isLeatherUpgrade: isLeatherUpgrade,
     SIZE_OF_CLASS: SIZE_OF_CLASS, SIZE_LABEL: SIZE_LABEL,
+    TRAVEL_ZONES: TRAVEL_ZONES, TRAVEL_ETC: TRAVEL_ETC, travelInfo: travelInfo, travelVisits: travelVisits, travelTotal: travelTotal,
     dailyFrom: dailyFrom, monthlySave: monthlySave, fmt: fmt, text: text, render: render
   };
   root.AHC_PRICES = api;
