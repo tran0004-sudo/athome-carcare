@@ -154,7 +154,7 @@ try {
     }
     if (addr) addr.closest('label').classList.add('bk-hide');
 
-    /* 1-1) 방문 주소 검색 → 기준점(시지)까지 거리 자동 계산 → 출장비 (거리는 서버 함수 travel-distance 가 계산) */
+    /* 1-1) 방문 주소 검색 → 기준점(정평역)까지 거리 자동 계산 → 출장비 (거리는 서버 함수 travel-distance 가 계산) */
     var tInput = $('#travelAddrInput'), tKm = $('#travelKmInput'), tBtn = $('#travelAddrBtn');
     if (tInput && tKm && tBtn) {
       var TRAVEL_FN = 'https://xejdhnwqqaamujkebvne.supabase.co/functions/v1/travel-distance';
