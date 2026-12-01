@@ -190,11 +190,11 @@
   });
 
   /* ── 출장비 (지역별) ──────────────────────────────────────
-     기준점은 중산지구·시지. 기본권은 무료, 멀수록 단계별로 출장비를 받습니다.
+     기준점은 중산지구·시지. 기본권은 추가 출장비 없이, 멀수록 단계별로 출장비를 받습니다.
      금액·동네는 여기 한 곳에서만 고칩니다 (예약 화면 · 요금 탭 · price.html 이 모두 읽음).
      월세차는 방문할 때마다 같은 출장비를 받습니다 (월 2회 = 2번, 월 4회 = 4번). */
   var TRAVEL_ZONES = [
-    { id: 'base', name: '기본권', fee: 0, label: '출장비 무료',
+    { id: 'base', name: '기본권', fee: 0, label: '기본',
       areas: ['경산 중산동', '경산 사동', '경산 옥산동', '경산 정평동', '수성구 시지동', '수성구 신매동', '수성구 사월동', '수성구 고산동'] },
     { id: 'z1', name: '1권', fee: 5000, label: '출장비 +5,000원',
       areas: ['경산 중방동', '경산 서부동', '경산 남부동', '경산 북부동', '경산 삼풍동', '경산 계양동', '경산 백천동', '경산 압량읍', '수성구 그 밖의 동', '대구 동구', '대구 남구'] },
@@ -276,10 +276,10 @@
     if (kind === 'premsave') { v = PREMIUM_REGULAR[parts[0]] - (TABLE[parts[0]] || {})['프리미엄 세차']; return isNaN(v) ? null : fmt(v, pf); }
     if (kind === 'premreg') { v = PREMIUM_REGULAR[parts[0]]; return v == null ? null : fmt(v, pf); }
     if (kind === 'rate') { v = parts[0] === '프리미엄 포함 유리' ? PREMIUM_GLASS_RATE : OPTION_DISCOUNT[parts[0]]; return v == null ? null : Math.round(v * 100) + '%'; }
-    if (kind === 'travel') {   /* data-p="travel:1권" 그 권역 출장비 (0원이면 '무료') */
+    if (kind === 'travel') {   /* data-p="travel:1권" 그 권역 출장비 (0원이면 '기본') */
       var zone = TRAVEL_ZONES.filter(function (z) { return z.name === parts[0]; })[0];
       if (!zone) return null;
-      return zone.fee ? fmt(zone.fee, pf || 'won') : '무료';
+      return zone.fee ? fmt(zone.fee, pf || 'won') : '기본';
     }
     if (kind === 'from') { v = dailyFrom(parts[0]); return isNaN(v) ? null : fmt(v, pf || 'man~'); }
     if (kind === 'save4' || kind === 'save2') { v = monthlySave(parts[0], kind === 'save4' ? 4 : 2); return isNaN(v) ? null : fmt(v, pf); }

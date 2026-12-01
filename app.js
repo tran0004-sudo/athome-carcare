@@ -845,7 +845,7 @@ function fillTravelAreas(form) {
   if (!sel || !P.TRAVEL_ZONES || sel.options.length > 1) return;
   P.TRAVEL_ZONES.forEach((z) => {
     const group = document.createElement('optgroup');
-    group.label = `${z.name} · ${z.fee ? `출장비 +${won(z.fee)}` : '출장비 무료'}`;
+    group.label = `${z.name} · ${z.fee ? `출장비 +${won(z.fee)}` : '기본'}`;
     z.areas.forEach((area) => group.append(new Option(area, area)));
     sel.append(group);
   });
@@ -862,10 +862,10 @@ function renderTravelNote(form) {
   const P = window.AHC_PRICES;
   const svc = form.querySelector('[name="service"]')?.value || '';
   const t = P.travelInfo(form.querySelector('[name="travelArea"]')?.value || '');
-  if (!t) { note.textContent = '중산·시지 일대는 출장비가 없고, 멀수록 지역별 출장비가 붙어요.'; return; }
+  if (!t) { note.textContent = '방문 지역에 따라 지역별 출장비가 붙을 수 있어요.'; return; }
   if (form.dataset.bookingMode === 'existing') { note.textContent = '기존 월세차 회원님은 계약 때 안내드린 대로 진행돼요. 방문 지역만 골라 주세요.'; return; }
   if (t.etc) { note.textContent = '목록에 없는 지역은 카카오톡으로 출장비를 먼저 협의한 뒤 확정해요.'; return; }
-  if (!t.fee) { note.textContent = `✅ ${t.name}: 출장비 무료예요.`; return; }
+  if (!t.fee) { note.textContent = `✅ ${t.name}으로 확인됐어요.`; return; }
   const visits = P.travelVisits(svc);
   note.textContent = visits > 1
     ? `${t.name} 출장비는 방문 1회당 ${won(t.fee)} · 월 ${visits}회 방문 ${won(t.fee * visits)}이 예상 금액에 더해져요.`
