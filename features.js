@@ -144,12 +144,12 @@ try {
     var addr = $('[name="address"]');
     if (apt) {
       var aptLabel = apt.closest('label');
-      aptLabel.firstChild.textContent = '방문 위치 ';
+      aptLabel.firstChild.textContent = '주차위치 ';
       var hint = document.createElement('small');
       hint.className = 'field-hint';
-      hint.textContent = '아파트·동·주차 위치까지 적어 주세요';
+      hint.textContent = '아파트명·동·호 라인·주차한 층(지하 몇층)까지 자세히 적어 주세요';
       aptLabel.insertBefore(hint, apt);
-      apt.placeholder = '예: 중산지구 ○○아파트 103동 지하 2층';
+      apt.placeholder = '예: ○○아파트 103동 3호 라인 지하 2층';
       aptLabel.classList.add('span-2');
     }
     if (addr) addr.closest('label').classList.add('bk-hide');
