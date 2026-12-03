@@ -1,4 +1,4 @@
-const CACHE = 'athome-carcare-v269';
+const CACHE = 'athome-carcare-v270';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest?v=20261001-icon7', './data/content.json',
   './core.css?v=20261202-clean', './features.css?v=20261201-kc',
