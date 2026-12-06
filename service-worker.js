@@ -1,10 +1,10 @@
-const CACHE = 'athome-carcare-v270';
+const CACHE = 'athome-carcare-v271';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest?v=20261001-icon7', './data/content.json',
   './core.css?v=20261202-clean', './features.css?v=20261201-kc',
-  './prices.js?v=20261201-kc', './app.js?v=20261202-free', './supabase-integration.js?v=20261201-kc', './features.js?v=20261201-park',
+  './prices.js?v=20261201-kc', './app.js?v=20261202-free', './supabase-integration.js?v=20261207-dt', './features.js?v=20261201-park',
   './icons/icon-192.png?v=20261001-icon7', './icons/icon-512.png?v=20261001-icon7', './icons/icon-maskable-512.png?v=20261001-icon7',
-  './privacy.html', './price.html'
+  './privacy.html', './price.html', './detailer-terms.html'
 ];
 
 self.addEventListener('install', (event) => {

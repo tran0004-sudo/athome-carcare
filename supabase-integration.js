@@ -382,6 +382,18 @@
       if (r.ok) {
         const rows = await r.json();
         if (Array.isArray(rows) && rows.length > 0) return true;
+        // admins에는 없어도, 사장님이 협력점(디테일러)으로 등록한 활성 계정이면 통과
+        // (실제 볼 수 있는 데이터는 DB의 RLS가 배정된 예약으로만 제한함)
+        try {
+          const rp = await fetch(
+            `${SUPABASE_URL}/rest/v1/staff_profiles?select=role,active&id=eq.${encodeURIComponent(s.user_id)}`,
+            { headers: api(s.access_token) }
+          );
+          if (rp.ok) {
+            const prow = await rp.json();
+            if (Array.isArray(prow) && prow.length && prow[0].active !== false) return true;
+          }
+        } catch { /* 조회 실패 시 아래 판정으로 */ }
         // 테이블은 있는데 이 계정이 없는 경우
         if (r.status === 200) return false;
       }
@@ -398,20 +410,30 @@
 
   let myRole = 'owner';        // 'owner' | 'partner' — staff_profiles 조회 결과
   let myStaffId = null;
+  let myPartnerType = 'company'; // 'company'(업체) | 'detailer'(개인 프리랜서, 약관 동의 필요)
+  const TERMS_VERSION = '2026-12-07';   // detailer-terms.html · database/25 와 같은 날짜로 맞출 것
   let partnerList = [];        // owner 화면에서만 채워짐 (협력점 배정 드롭다운용)
 
   async function loadMyRole(s) {
-    myRole = 'owner'; myStaffId = s?.user_id || null;
+    myRole = 'owner'; myStaffId = s?.user_id || null; myPartnerType = 'company';
     if (!s?.access_token || !s?.user_id) return;
     try {
       const r = await fetch(
-        `${SUPABASE_URL}/rest/v1/staff_profiles?select=role,name&id=eq.${encodeURIComponent(s.user_id)}`,
+        `${SUPABASE_URL}/rest/v1/staff_profiles?select=role,name,partner_type&id=eq.${encodeURIComponent(s.user_id)}`,
         { headers: api(s.access_token) }
       );
-      if (!r.ok) return;               // staff_profiles 테이블이 없으면(구버전) owner로 유지
-      const rows = await r.json();
+      let rr = r;
+      if (!rr.ok) {   // 25번 SQL 전이라 partner_type 칸이 없으면 예전 방식으로 다시 조회
+        rr = await fetch(
+          `${SUPABASE_URL}/rest/v1/staff_profiles?select=role,name&id=eq.${encodeURIComponent(s.user_id)}`,
+          { headers: api(s.access_token) }
+        );
+      }
+      if (!rr.ok) return;               // staff_profiles 테이블이 없으면(구버전) owner로 유지
+      const rows = await rr.json();
       if (Array.isArray(rows) && rows.length) {
         myRole = rows[0].role === 'partner' ? 'partner' : 'owner';
+        myPartnerType = rows[0].partner_type === 'detailer' ? 'detailer' : 'company';
       }
     } catch { /* 조회 실패 시 owner로 유지 (하위호환) */ }
   }
@@ -420,11 +442,29 @@
     if (!s?.access_token) return [];
     try {
       const r = await fetch(
-        `${SUPABASE_URL}/rest/v1/staff_profiles?select=id,name,area,active&role=eq.partner&order=created_at.desc`,
+        `${SUPABASE_URL}/rest/v1/staff_profiles?select=id,name,area,active,phone,partner_type,settle_note,contract_start&role=eq.partner&order=created_at.desc`,
         { headers: api(s.access_token) }
       );
-      if (!r.ok) return [];
-      return await r.json();
+      let list;
+      if (r.ok) list = await r.json();
+      else {   // 25번 SQL 전
+        const r0 = await fetch(
+          `${SUPABASE_URL}/rest/v1/staff_profiles?select=id,name,area,active&role=eq.partner&order=created_at.desc`,
+          { headers: api(s.access_token) }
+        );
+        if (!r0.ok) return [];
+        list = await r0.json();
+      }
+      try {   // 디테일러 약관 동의 현황 (현재 버전 기준)
+        const ra = await fetch(
+          `${SUPABASE_URL}/rest/v1/detailer_agreements?select=staff_id,agreed_at,signed_name&terms_version=eq.${TERMS_VERSION}`,
+          { headers: api(s.access_token) }
+        );
+        const ag = ra.ok ? await ra.json() : [];
+        const m = new Map(ag.map(a => [a.staff_id, a]));
+        list.forEach(p => { p.agreement = m.get(p.id) || null; });
+      } catch { /* 동의 현황 조회 실패는 목록 표시에 영향 없음 */ }
+      return list;
     } catch { return []; }
   }
 
@@ -2210,7 +2250,12 @@ ${linkLines ? '\n' + linkLines : ''}
     return `<div class="member-row" data-partner-row="${esc(p.id)}">
       <div>
         <b>${esc(p.name || '이름 없음')}</b>${p.active ? '' : ' <span class="res-badge" style="background:#eee;color:#999">비활성</span>'}
-        <div class="field-hint" style="margin:2px 0 0">${esc(p.area || '담당 지역 미지정')}</div>
+        ${p.partner_type === 'detailer' ? ' <span class="res-badge" style="background:#e7f8f3;color:#087c68">디테일러</span>' : ''}
+        ${p.partner_type === 'detailer' ? (p.agreement
+          ? ` <span class="res-badge" style="background:#e7f8f3;color:#087c68">약관 동의 ${esc(String(p.agreement.agreed_at || '').slice(0, 10))}</span>`
+          : ' <span class="res-badge" style="background:#fff0f0;color:#c94141">약관 미동의</span>') : ''}
+        <div class="field-hint" style="margin:2px 0 0">${esc(p.area || '담당 지역 미지정')}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
+        ${p.settle_note ? `<div class="field-hint" style="margin:2px 0 0">정산: ${esc(p.settle_note)}</div>` : ''}
       </div>
       <button class="secondary-btn" data-partner-toggle="${esc(p.id)}" data-active="${p.active ? '1' : '0'}">${p.active ? '비활성화' : '다시 활성화'}</button>
     </div>`;
@@ -2253,6 +2298,10 @@ ${linkLines ? '\n' + linkLines : ''}
             role: 'partner',
             name: fd.get('name'),
             area: fd.get('area') || null,
+            phone: fd.get('phone') || null,
+            partner_type: fd.get('partner_type') === 'company' ? 'company' : 'detailer',
+            settle_note: fd.get('settle_note') || null,
+            contract_start: new Date().toISOString().slice(0, 10),
             active: true,
           }),
         });
@@ -2262,7 +2311,7 @@ ${linkLines ? '\n' + linkLines : ''}
         await renderPartnerTab(card);
       } catch (err) {
         console.error('협력점 등록 실패', err);
-        resultEl.textContent = '등록에 실패했습니다. UID가 이미 등록되어 있거나 형식이 올바르지 않을 수 있습니다.';
+        resultEl.textContent = '등록에 실패했습니다. UID가 이미 등록되어 있거나, database/25 SQL을 아직 실행하지 않았을 수 있습니다.';
       }
     });
 
@@ -2443,7 +2492,15 @@ ${linkLines ? '\n' + linkLines : ''}
           <form id="partnerAddForm" class="coupon-issue">
             <label>User UID <small>Supabase Authentication → Users에서 복사</small><input name="uid" placeholder="예: 3f1a2b9c-..." required></label>
             <label>상호·담당자 이름<input name="name" placeholder="예: 수성구 김사장" required></label>
+            <label>유형
+              <select name="partner_type">
+                <option value="detailer">디테일러 (개인 프리랜서 · 약관 동의 필수)</option>
+                <option value="company">업체 협력점</option>
+              </select>
+            </label>
             <label>담당 지역<input name="area" placeholder="예: 대구 수성구"></label>
+            <label>연락처<input name="phone" type="tel" placeholder="010-0000-0000"></label>
+            <label>정산 조건 메모<input name="settle_note" placeholder="예: 외부세차 건당 ○○원, 매월 말일 정산"></label>
             <button class="primary-btn" type="submit">협력점으로 등록</button>
           </form>
           <p class="blog-tip">계정 자체(이메일·비밀번호)는 Supabase 대시보드 → Authentication → Users → Add user 에서 먼저 만드셔야 합니다. 만든 뒤 그 계정의 User UID를 여기 붙여넣으면 협력점으로 등록되고, 예약 화면에 담당자로 배정할 수 있게 됩니다.</p>
@@ -2985,6 +3042,159 @@ ${linkLines ? '\n' + linkLines : ''}
     });
   }
 
+  /* ── 디테일러: 약관 동의 · 작업 표준 ───────────────────────────── */
+
+  // 작업 표준 (사장님이 실제 방식에 맞게 문구만 고치면 됩니다)
+  const DETAILER_STANDARD = [
+    { t: '작업 전', items: [
+      '예약 내용(차종·서비스·추가 옵션·주소·시간)을 다시 확인한다',
+      '도착 전에 고객에게 연락해 도착 시간과 주차 위치를 알린다',
+      '작업 전 사진: 차량 앞·뒤·좌·우와 기존 흠집·파손 부위를 찍는다 (번호판은 모자이크)',
+      '창문·선루프가 닫혔는지, 차 안 귀중품이 없는지 확인한다',
+      '전기차·수소차이면 엔진룸 클리닝은 하지 않는다',
+      '큰 손상·침수 흔적 등 이상이 있으면 작업 전에 고객과 사장님에게 알린다',
+    ]},
+    { t: '작업 중', items: [
+      '지정된 장소·수도·전기만 사용하고 이웃 차량·건물에 물이 튀지 않게 한다',
+      '휠·타이어 → 프리워시 → 고압 린스 → 카샴푸 손세차 → 헹굼 → 물기 제거 순서로 한다',
+      '번호판·계기판·전자 부품 가까이에 고압수를 직접 쏘지 않는다',
+      '실내 상품은 먼지 털기 → 진공 → 매트 → 대시보드·도어트림 → 유리 순서로 한다',
+      '마감·코팅 상품은 정해진 용품(더클래스 크리스탈)만 쓴다',
+      '고객 동의 없는 작업과 차량 임의 이동·운행은 하지 않는다',
+    ]},
+    { t: '작업 후', items: [
+      '물 자국·얼룩·몰딩 하얀 얼룩이 남지 않았는지 한 바퀴 돌며 확인한다',
+      '작업 후 사진을 찍는다 (번호판은 모자이크)',
+      '앱에서 전후 사진을 올리고 예약 상태를 완료로 바꾼다',
+      '쓰레기·물기를 치우고 고객에게 마무리 인사를 한다',
+      '고객 연락처·주소가 적힌 메시지·메모는 삭제한다',
+      '문제가 생겼다면 즉시 사장님께 알린다 (현장 사진 포함)',
+    ]},
+  ];
+
+  function injectDetailerStyles() {
+    if (document.querySelector('#detailerStyles')) return;
+    const st = document.createElement('style');
+    st.id = 'detailerStyles';
+    st.textContent = `
+      .dt-modal{position:fixed;inset:0;z-index:9999;background:rgba(10,20,17,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+      .dt-box{background:#fff;border-radius:18px;width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+      .dt-box h3{margin:0;padding:16px 18px 8px;font-size:18px}
+      .dt-box p.dt-sub{margin:0;padding:0 18px 10px;color:#5f6b67;font-size:14px}
+      .dt-box iframe{border:0;flex:1;min-height:300px;width:100%;border-top:1px solid #e3ebe8;border-bottom:1px solid #e3ebe8}
+      .dt-foot{padding:12px 18px 16px;display:grid;gap:10px}
+      .dt-foot label{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+      .dt-foot input[type=text]{padding:10px;border:1px solid #cfdad6;border-radius:10px;font-size:16px}
+      .dt-guide{margin:0 0 14px;border:1px solid #cfe5de;border-radius:14px;background:#f5faf8;padding:4px 14px}
+      .dt-guide summary{cursor:pointer;font-weight:900;padding:10px 0;color:#087c68}
+      .dt-guide h4{margin:10px 0 4px;font-size:15px}
+      .dt-guide ul{list-style:none;margin:0 0 6px;padding:0}
+      .dt-guide li{margin:6px 0}
+      .dt-guide label{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}
+      .dt-guide input{margin-top:3px}
+    `;
+    document.head.appendChild(st);
+  }
+
+  async function ensureDetailerTerms(s, card) {
+    injectDetailerStyles();
+    // 이미 현재 버전에 동의했는지 확인
+    try {
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/detailer_agreements?select=id&staff_id=eq.${encodeURIComponent(s.user_id)}&terms_version=eq.${TERMS_VERSION}`,
+        { headers: api(s.access_token) }
+      );
+      if (r.ok) {
+        const rows = await r.json();
+        if (Array.isArray(rows) && rows.length) return true;
+      }
+    } catch { /* 조회 실패면 동의창을 띄움 */ }
+
+    return new Promise(resolve => {
+      const wrap = document.createElement('div');
+      wrap.className = 'dt-modal';
+      wrap.innerHTML = `
+        <div class="dt-box" role="dialog" aria-modal="true" aria-label="디테일러 업무위탁 약관">
+          <h3>디테일러 업무위탁 약관 동의</h3>
+          <p class="dt-sub">끝까지 읽고 동의해야 배정된 예약을 볼 수 있어요. (버전 ${esc(TERMS_VERSION)})</p>
+          <iframe src="detailer-terms.html?embed=1" title="약관 본문"></iframe>
+          <div class="dt-foot">
+            <label><input type="checkbox" id="dtAgree"> 약관을 모두 읽었고, 손해 책임 범위(제6조)를 포함해 동의합니다.</label>
+            <input type="text" id="dtName" placeholder="동의의 뜻으로 본인 이름을 입력" autocomplete="name">
+            <div id="dtMsg" class="field-hint" style="margin:0"></div>
+            <button class="primary-btn" id="dtSubmit" type="button">동의하고 시작하기</button>
+            <button class="secondary-btn" id="dtCancel" type="button">동의하지 않고 나가기</button>
+          </div>
+        </div>`;
+      document.body.appendChild(wrap);
+      const msg = wrap.querySelector('#dtMsg');
+      wrap.querySelector('#dtCancel').addEventListener('click', () => {
+        wrap.remove();
+        card.querySelector('#adminLogout')?.click();
+        resolve(false);
+      });
+      wrap.querySelector('#dtSubmit').addEventListener('click', async () => {
+        const name = wrap.querySelector('#dtName').value.trim();
+        if (!wrap.querySelector('#dtAgree').checked) { msg.textContent = '동의 체크를 먼저 해주세요.'; return; }
+        if (name.length < 2) { msg.textContent = '본인 이름을 입력해주세요.'; return; }
+        msg.textContent = '저장하는 중…';
+        try {
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/detailer_agreements`, {
+            method: 'POST',
+            headers: api(s.access_token, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+            body: JSON.stringify({
+              staff_id: s.user_id,
+              terms_version: TERMS_VERSION,
+              signed_name: name,
+              user_agent: (navigator.userAgent || '').slice(0, 300),
+            }),
+          });
+          if (!r.ok && r.status !== 409) throw new Error(await r.text());   // 409 = 이미 동의함
+          wrap.remove();
+          toast('약관에 동의했습니다.');
+          resolve(true);
+        } catch (err) {
+          console.error('약관 동의 저장 실패', err);
+          msg.textContent = '저장에 실패했습니다. 잠시 뒤 다시 시도하거나 사장님께 알려주세요.';
+        }
+      });
+    });
+  }
+
+  function renderDetailerStandard(card) {
+    if (myRole !== 'partner' || myPartnerType !== 'detailer') return;
+    const host = card.querySelector('#adminSecReservations');
+    if (!host || host.querySelector('#detailerGuide')) return;
+    injectDetailerStyles();
+    const key = 'detailerChecklist:' + new Date().toISOString().slice(0, 10);
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch { saved = {}; }
+    const body = DETAILER_STANDARD.map((g, gi) => `
+      <h4>${esc(g.t)}</h4>
+      <ul>${g.items.map((it, ii) => {
+        const id = `${gi}-${ii}`;
+        return `<li><label><input type="checkbox" data-dt-chk="${id}" ${saved[id] ? 'checked' : ''}> <span>${esc(it)}</span></label></li>`;
+      }).join('')}</ul>`).join('');
+    const box = document.createElement('details');
+    box.id = 'detailerGuide';
+    box.className = 'dt-guide';
+    box.innerHTML = `<summary>작업 표준 체크리스트</summary>${body}
+      <p class="field-hint">체크는 이 기기에만 오늘 날짜로 저장돼요. <button type="button" class="secondary-btn" data-dt-reset>체크 모두 지우기</button> · <a href="detailer-terms.html" target="_blank" rel="noopener">약관 다시 보기</a></p>`;
+    host.insertAdjacentElement('afterbegin', box);
+    box.addEventListener('change', e => {
+      const c = e.target.closest('[data-dt-chk]');
+      if (!c) return;
+      saved[c.dataset.dtChk] = c.checked ? 1 : 0;
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* 저장 실패는 무시 */ }
+    });
+    box.addEventListener('click', e => {
+      if (!e.target.closest('[data-dt-reset]')) return;
+      saved = {};
+      try { localStorage.removeItem(key); } catch { /* 무시 */ }
+      box.querySelectorAll('[data-dt-chk]').forEach(c => { c.checked = false; });
+    });
+  }
+
   async function showAdminSession(s) {
     const card = document.querySelector('#supabaseAdminAuth');
     if (!card) return;
@@ -2994,8 +3204,13 @@ ${linkLines ? '\n' + linkLines : ''}
     card.querySelector('#adminLoggedIn').classList.remove('hidden');
     card.querySelector('#adminEmail').textContent = s.email || '관리자';
     card.classList.toggle('is-partner', myRole === 'partner');
+    if (myRole === 'partner' && myPartnerType === 'detailer') {
+      const ok = await ensureDetailerTerms(s, card);
+      if (!ok) { setProtected(false); return; }   // 동의 전에는 예약 화면을 열지 않음
+    }
     setProtected(true);
     bindSectionTabs(card);
+    renderDetailerStandard(card);
     await loadReservations(false);
     startAutoRefresh();
   }
