@@ -442,7 +442,7 @@
     if (!s?.access_token) return [];
     try {
       const r = await fetch(
-        `${SUPABASE_URL}/rest/v1/staff_profiles?select=id,name,area,active,phone,partner_type,settle_note,contract_start&role=eq.partner&order=created_at.desc`,
+        `${SUPABASE_URL}/rest/v1/staff_profiles?select=id,name,area,active,phone,partner_type,settle_note,contract_start,removed_at&role=eq.partner&removed_at=is.null&order=created_at.desc`,
         { headers: api(s.access_token) }
       );
       let list;
@@ -2257,7 +2257,10 @@ ${linkLines ? '\n' + linkLines : ''}
         <div class="field-hint" style="margin:2px 0 0">${esc(p.area || '담당 지역 미지정')}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
         ${p.settle_note ? `<div class="field-hint" style="margin:2px 0 0">정산: ${esc(p.settle_note)}</div>` : ''}
       </div>
-      <button class="secondary-btn" data-partner-toggle="${esc(p.id)}" data-active="${p.active ? '1' : '0'}">${p.active ? '비활성화' : '다시 활성화'}</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="secondary-btn" data-partner-toggle="${esc(p.id)}" data-active="${p.active ? '1' : '0'}">${p.active ? '비활성화' : '다시 활성화'}</button>
+        <button class="danger-btn" data-partner-remove="${esc(p.id)}" data-name="${esc(p.name || '이름 없음')}">삭제</button>
+      </div>
     </div>`;
   }
 
@@ -2316,6 +2319,27 @@ ${linkLines ? '\n' + linkLines : ''}
     });
 
     card.querySelector('#partnerList').addEventListener('click', async e => {
+      const rm = e.target.closest('[data-partner-remove]');
+      if (rm) {
+        const name = rm.dataset.name || '이 협력점';
+        if (!confirm(`'${name}' 협력점을 삭제할까요?\n\n- 목록에서 사라지고, 로그인과 예약 열람이 막힙니다.\n- 이미 한 작업 기록과 약관 동의 기록은 남습니다.\n- 로그인 계정은 Supabase → Authentication → Users에서 따로 지워주세요.\n- 담당으로 배정된 예약은 예약 관리에서 다른 담당자로 바꿔주세요.`)) return;
+        const s2 = await getSession();
+        if (!s2) return;
+        try {
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/staff_profiles?id=eq.${encodeURIComponent(rm.dataset.partnerRemove)}&role=eq.partner`, {
+            method: 'PATCH',
+            headers: api(s2.access_token, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+            body: JSON.stringify({ active: false, removed_at: new Date().toISOString() }),
+          });
+          if (!r.ok) throw new Error(await r.text());
+          toast('협력점을 삭제했습니다.');
+          await renderPartnerTab(card);
+        } catch (err) {
+          console.error('협력점 삭제 실패', err);
+          toast('삭제에 실패했습니다. database/26 SQL을 실행했는지 확인해주세요.');
+        }
+        return;
+      }
       const btn = e.target.closest('[data-partner-toggle]');
       if (!btn) return;
       const s = await getSession();
